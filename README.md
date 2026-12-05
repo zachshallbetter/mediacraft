@@ -1,165 +1,81 @@
-# MediaCraft: Professional Media Workspace & Encoding Pipeline
+# MediaCraft
 
-> **Author:** Zach Shallbetter  
-> **Status:** Independent Media Application Workspace  
-> **Purpose:** Clean-room implementation, media asset workspace, and shared media infrastructure for the Craft creative ecosystem.
+MediaCraft is a Rust workspace for a desktop media workspace and transcode service: a catalog of media assets on disk, a background transcode queue, a command-line client, and a set of clean-room codec and container crates written from public specifications. It is aimed at people who work with large media libraries and at developers who want pure-Rust, `unsafe`-free media building blocks.
 
----
+**Status:** early. Workspace version 0.1.0, no tagged releases, no CI workflow. Treat any capability as implemented or tested only where the source and tests show it (see [Claim integrity](#claim-integrity)).
 
-## 1. Scope & System Boundary
+## What is in the workspace
 
-MediaCraft is a filesystem-native desktop application and background service for discovering, organizing, inspecting, transforming, validating, and delivering media assets across the Craft ecosystem.
+22 member crates, all `#![forbid(unsafe_code)]`. Rust edition 2024, MSRV 1.95.
 
-It provides:
+| Area | Crates |
+| --- | --- |
+| Application and service | `mediacraft-app` (desktop UI, binary `mediacraft-app`), `mediacraft-catalog` (asset indexing, collections, duplicates, sidecars, delivery reports), `mediacraft-daemon` (priority queue, scheduler, watch folders, hardware probing, delivery validation), `mediacraft-client` (IPC client), `mediacraft-protocol` (typed IPC messages, job descriptors, presets), `mediacraft-cli` (binary `mediacraft`), `mediacraft-oracles` (AV sync and priming-delay oracles) |
+| Audio | `craft-aac` (AAC-LC encoder and decoder), `craft-flac` (FLAC encoder), `craft-opus` (Opus decoder), `craft-audio-dsp` (BS.1770 / EBU R128 loudness and audio effects) |
+| Video | `craft-h264` (H.264 decoder), `craft-h264enc` (H.264 encoder), `craft-hevc` (H.265 decoder), `craft-prores` (ProRes decoder and encoder) |
+| Containers and primitives | `mediacraft-bitstream` (bit I/O, Exp-Golomb, RBSP, plus ISO BMFF helpers used by the CLI), `craft-isobmff` (MP4 and MOV demuxer, faststart muxer), `craft-matroska` (MKV and WebM demuxer and muxer), `craft-media` (shared stream metadata, error contracts, rational time) |
+| Documents and archives | `craft-pdf` (PDF object layer, filters, security handlers), `craft-archive` (safe archive extraction and path containment), `craft-psd` (PSD and PSB reader and writer) |
 
-1. The **Asset Engine & Digital Asset Management** (`mediacraft-catalog`): Fast visual browsing, smart collections, metadata facets, and derivative relationship tracking.
-2. The **Background Transcode Queue & Concurrency Engine** (`mediacraft-daemon`): Multi-source batch execution, watch folder automation, and priority scheduling.
-3. The **IPC Protocol & Remote Client Commands** (`mediacraft-protocol`): Typed socket communication allowing FilmCraft and EffectCraft to dispatch background encoding jobs without blocking timeline playback.
-4. The **Synthetic AV Sync & Priming Delay Verification Oracles** (`mediacraft-oracles`): Mathematical proofs for edit list (`elst`) synchronization, AAC 1024-sample priming compensation, and faststart progressive multiplexing.
-5. The **Desktop Workspace UI** (`mediacraft-app`): A dark-mode desktop interface built with `craft-ui`, `craft-settings`, `craft-atomic`, and `craft-quit`.
-6. A headless testing CLI (`mediacraft-cli`).
+The `craft-*` crates are developed here and are intended to move into the shared [`storytold/craft-libs`](https://github.com/storytold/craft-libs) libraries. Each codec crate has its own README with its API and test notes. The desktop app builds on `craft-ui`, `craft-quit`, `craft-settings` and `craft-atomic` from that repository, pinned to a revision in the root `Cargo.toml`, so the first build needs network access to it.
 
----
+## Build and run
 
-## 2. Empirical Testbed & Staging Ground for `craft-libs`
-
-MediaCraft is the primary empirical testbed and staging harness for architectural primitives, format handlers, and presentation widgets being developed for the shared `storytold/craft-libs` ecosystem.
-
-Rather than designing shared library abstractions in isolation, components are first implemented, stress-tested, and empirically verified inside MediaCraft under real multi-gigabyte production workloads before being extracted upstream:
-
-### 1. Shared UI Contracts & Presentation Engine ([`CRAFT_UI_SCHEMA.md`](../CRAFT_UI_SCHEMA.md))
-
-- **Active Reference Consumer**: `mediacraft-app` acts as the reference workbench and testbed for `craft-ui` across its 5 primary workspaces (Catalog, Inspector, Queue, Automations, Settings).
-- **Component Qualification**: Empirically validates presentation widgets, dockable panel hierarchies, tabbed workspaces, facet filter chips, canvas controls, and rich procedural thumbnails without causing event loop latency or window dormancy.
-- **Service Decoupling**: Proves seamless integration with `craft-quit` for non-blocking shutdown confirmation, `craft-settings` for schema-validated configuration storage, and `craft-atomic` for crash-safe state persistence.
-
-### 2. Clean-Room Media Infrastructure ([`CRAFT_MEDIA_RFC.md`](../CRAFT_MEDIA_RFC.md))
-
-- **5-Layer Media Stack**: Implements and stages the complete clean-room media pipeline proposed in `CRAFT_MEDIA_RFC.md`:
-  - *Bitstream Primitives*: Pure-Rust MSB/LSB bit readers/writers, Exp-Golomb, and RBSP handling (`craft-bitstream`).
-  - *Audio Infrastructure*: AAC-LC encoder/decoder (`craft-aac`), lossless FLAC (`craft-flac`), and Opus (`craft-opus`).
-  - *Audio DSP & Acoustics*: EBU R128 loudness, true-peak meter, and cross-correlation delay sync (`craft-audio-dsp`).
-  - *Video Codecs*: Intra/inter H.264/AVC decoder (`craft-h264`), multi-pass rate-controlled encoder (`craft-h264enc`), HEVC/H.265 (`craft-hevc`), and Apple ProRes 422/4444 (`craft-prores`).
-  - *Multiplexing & Remuxing*: ISO Base Media File Format MP4/MOV faststart muxer (`craft-isobmff`), Matroska MKV/WebM parser (`craft-matroska`), and stream-copy routing facade (`craft-media`).
-- **Empirical Oracles**: Codec implementations are verified against rigorous mathematical and ffmpeg/ffprobe verification oracles (`mediacraft-oracles`), proving bit-exactness, zero panics, and conformance.
-
-### 3. Shared Library Architecture & Document Packaging ([`CRAFT_LIBS_RFC.md`](../CRAFT_LIBS_RFC.md))
-
-- **System Contracts**: Proves adherence to `craft-libs` core non-negotiables: crash-safe atomic write ordering (`sync_file < rename < sync_dir` in `craft-atomic`), self-healing configuration backups in `craft-settings`, and signed 64-bit media time in `craft-time`.
-- **Document & Archive Staging**: Houses the initial staging and consumer testing for:
-  - *`craft-pdf`*: Pure-Rust ISO 32000 COS object graph, stream filters (Flate, LZW, ASCII85), crypt security handlers (RC4, AES-128/256), and metadata inspection.
-  - *`craft-archive`*: Safe multi-format unarchiver (ZIP, TAR, TAR.GZ) with `ResourceBudget` decompression limits, path containment, and Zip Slip traversal prevention.
-  - *`craft-psd`*: Layered raster image decoder for multi-app asset ingestion.
-
-### 4. Creative File Format & Conversion Reference ([`FORMAT_COMPATIBILITY_REFERENCE.md`](../FORMAT_COMPATIBILITY_REFERENCE.md))
-
-- **Four Creative Document Paradigms**: Directly aligns MediaCraft cataloging, thumbnail extraction, and transcode services with the suite-wide compatibility matrix covering Raster (`.psd`/`.psb`), Vector (`.ai`/`.svg`/`.pdf`), Publishing (`.indd`/`.idml`), and Animation (`.fla`/`.xfl`/`.swf`).
-- **Four-Tier Claim Integrity**: Adheres to the strict claim governance ($\text{Documented} \neq \text{Implemented} \neq \text{Tested} \neq \text{Empirically Validated}$) across all media decoders and muxers.
-
-### 5. Testing, Interaction, Validation & Fallback Standards ([`CRAFT_TESTING_AND_EVALUATION_SPEC.md`](../CRAFT_TESTING_AND_EVALUATION_SPEC.md))
-
-- **Empirical Testing**: Employs in-tree synthetic stream generators, property-based fuzzing (`proptest`), hostile boundary evaluation suites (`tests/evals.rs`), and differential verification oracles (`mediacraft-oracles`, `ffmpeg`, `ffprobe`).
-- **Autonomous Interaction**: Enforces headless-first execution (`mediacraft-cli`), in-process agent MCP server integration, loopback TCP control (`control.rs`), and live window framebuffer capture (`ui.screenshot`).
-- **Rigorous Validation**: Integrates cross-application compatibility runners (`cargo xtask compat`), pre-mutation diagnostic reports (`*DiagnosticReport`), and pure-Rust WebAssembly verification (`wasm32-unknown-unknown`).
-- **Safe Fallback Policies**: Implements causal timeline correction (backwards DTS clamping, PTS $\ge$ DTS enforcement), audio gap silence concealment, and atomic persistence fallbacks (`move_aside` on broken files with `.bak` recovery).
-- **Engineering Doctrine**: Operates in accordance with the complete suite development and infrastructure consolidation lifecycle in [`CRAFT_METHODOLOGY.md`](../CRAFT_METHODOLOGY.md).
-
----
-
-## 3. Workspace Topology
-
-MediaCraft is organized as an integrated cargo workspace containing 22 high-performance, `#![forbid(unsafe_code)]` member crates:
-
-```text
-mediacraft/
-├── Cargo.toml                  (Workspace root; MSRV 1.95, Edition 2024, forbid unsafe)
-├── crates/
-│   ├── Application & Service Layer:
-│   │   ├── app/                (Desktop workspace UI using craft-ui docking, theme & craft-quit)
-│   │   ├── catalog/            (Digital Asset Management engine: audio, video, image, doc, archive facets)
-│   │   ├── daemon/             (Priority transcode queue, state machine, playback hook)
-│   │   ├── client/             (High-level async client library connecting over domain sockets)
-│   │   ├── protocol/           (Typed IPC messages, job descriptors, encoding presets)
-│   │   ├── cli/                (Headless CLI binary: status, add, pause, oracle-test)
-│   │   └── oracles/            (Synthetic AV sync generator, 1024-sample priming oracle)
-│   │
-│   ├── Clean-Room Audio Infrastructure (Staged for craft-libs):
-│   │   ├── aac/                (MPEG-4 AAC-LC encoder & decoder, ADTS parsing, psychoacoustics)
-│   │   ├── flac/               (Lossless FLAC encoder & decoder, LPC prediction, Rice coding)
-│   │   ├── opus/               (Opus audio decoder, Ogg demuxing, SILK/CELT mode parsing)
-│   │   └── audio-dsp/          (EBU R128 loudness, true-peak, cross-correlation, dynamic range)
-│   │
-│   ├── Clean-Room Video Infrastructure (Staged for craft-libs):
-│   │   ├── h264/               (H.264 / AVC video decoder, CAVLC/CABAC entropy, deblocking)
-│   │   ├── h264enc/            (H.264 / AVC video encoder, rate control, multi-pass VBR)
-│   │   ├── hevc/               (H.265 / HEVC video encoder & decoder, SAO, wavefront processing)
-│   │   └── prores/             (Apple ProRes 422/4444 decoder, frame headers, DCT reconstruction)
-│   │
-│   ├── Container & Bitstream Primitives (Staged for craft-libs):
-│   │   ├── bitstream/          (Pure bit I/O, MSB/LSB readers/writers, Exp-Golomb, RBSP)
-│   │   ├── isobmff/            (ISO Base Media File Format parser/muxer: MP4, MOV, faststart)
-│   │   ├── matroska/           (Matroska / WebM container parser: EBML header, Cluster parsing)
-│   │   └── media/              (Stream-copy remuxing facade and media routing pipeline)
-│   │
-│   └── Documents, Layered Images & Safe Packaging (Staged for craft-libs):
-│       ├── pdf/                (craft-pdf: Clean-room ISO 32000 PDF COS parser, filters, crypt, content)
-│       ├── archive/            (craft-archive: Safe ZIP/TAR inspection, Zip Slip defense, ResourceBudget)
-│       └── psd/                (craft-psd: PSD/PSB layered raster image decoder)
-└── docs/
-    ├── INTERFACE.md            (UI Screen Map: 5 workspaces, 20 screens, 14 panels)
-    ├── MEDIA_INFRASTRUCTURE_SPEC.md (Shared media library architecture)
-    ├── CONTRACT.md             (Product & system contract, boundaries, invariants)
-    ├── DEFINITION.md           (Product definition and lifecycle model)
-    ├── FEATURES.md             (Comprehensive feature & capability inventory)
-    └── LAB_NOTES.md            (Exploration logs, empirical receipts, and findings)
+```sh
+cargo build --workspace
+cargo run -p mediacraft-app                  # desktop workspace
+cargo run -p mediacraft-cli -- oracle-test   # AV sync and AAC priming-delay check
 ```
 
----
+`mediacraft-cli` installs a binary named `mediacraft`. Its commands, as printed by its usage text:
 
-## 4. Strict Non-Negotiables
+| Command | What it does |
+| --- | --- |
+| `transcode <source> <output> [--crf <n>] [--bitrate <kbps>]` | Run a transcode plan headlessly |
+| `probe <input>` | Inspect container tracks, resolution and audio |
+| `verify <deliverable>` | Validate a deliverable against the delivery contract |
+| `caps` | Show host hardware acceleration and codec support |
+| `status`, `list`, `add <source> <output>`, `pause`, `resume`, `playback <on\|off>` | Control a running queue over IPC |
+| `faststart <input> <output>` | Reorganize an MP4 or M4A so `moov` precedes `mdat` |
+| `synth-m4a <output>` | Generate an M4A with a 1024-sample priming edit list |
+| `oracle-test` | Run the AV sync and priming oracle |
 
-All crates in this workspace adhere to the authoritative Craft shared library standards:
+The app's views are library, inspector, process, preset, queue, automate, deliver and settings (`crates/app/src`).
 
-- `#![forbid(unsafe_code)]` enforced across every crate.
-- `#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]` on all shipped code.
-- Clean compilation for `wasm32-unknown-unknown` on all media, document, and packaging crates.
-- Clean formatting (`cargo fmt --check`) and zero warnings (`cargo clippy --all-targets -- -D warnings`).
-- Defensive input handling: All user files and IPC messages are treated as hostile, with bounded allocation budgets and strict path containment.
+## Verification
 
----
-
-## 5. Verification Commands
-
-```bash
-# Run all unit and property tests across workspace
+```sh
 cargo test --workspace
-
-# Run clippy quality gate
 cargo clippy --workspace --all-targets -- -D warnings
-
-# Verify formatting
 cargo fmt --check
-
-# Verify WebAssembly target compilation on staged library crates
 cargo check --target wasm32-unknown-unknown -p craft-pdf -p craft-archive -p craft-psd -p craft-matroska -p craft-isobmff -p craft-aac -p craft-flac -p craft-opus
-
-# Run AV sync and priming delay verification oracle
-cargo run -p mediacraft-cli -- oracle-test
 ```
 
----
+Several codec tests use `ffmpeg` and `ffprobe` as external oracles and skip when they are not installed.
 
-## 6. Status & Limitations
+## Standards the workspace holds itself to
 
-- The workspace version is `0.1.0`. No git tags or releases have been published, and the repository has no CI workflow; the commands in section 5 are the verification path.
-- `mediacraft-app` and related crates depend on `craft-ui`, `craft-quit`, `craft-settings` and `craft-atomic` from `storytold/craft-libs` through git, pinned to a revision in the root `Cargo.toml`.
-- Capability and conformance statements in this README and in `docs/` describe design targets and recorded results. Under the four-tier claim integrity in section 2, treat a capability as implemented or validated only where the source and tests show it.
-- Links in section 2 to `../CRAFT_*.md` and `../FORMAT_COMPATIBILITY_REFERENCE.md` point to documents outside this repository, which are not included here.
+- `#![forbid(unsafe_code)]` in every crate, also set as a workspace lint.
+- No `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!` or `unreachable!` in shipped code (a Clippy deny set, present in 20 of the 22 crates; `mediacraft-app` and `mediacraft-catalog` do not set it).
+- Media, document and packaging crates compile for `wasm32-unknown-unknown`.
+- User files and IPC messages are treated as hostile: bounded allocation and strict path containment.
 
----
+## Claim integrity
 
-## 7. License
+Documented, implemented, tested and empirically validated are four different states. [CONTRIBUTING.md](CONTRIBUTING.md) requires source and tests behind any claim of the last three. The documents in `docs/` mix design targets and recorded results, so check them against the code.
 
-MediaCraft is licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option, as declared by the workspace `license` field in `Cargo.toml`.
+## Documentation
 
-See also [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md) and [SECURITY.md](SECURITY.md).
+- [docs/CONTRACT.md](docs/CONTRACT.md): product and system contract, boundaries, invariants
+- [docs/DEFINITION.md](docs/DEFINITION.md): product definition
+- [docs/FEATURES.md](docs/FEATURES.md): feature inventory
+- [docs/INTERFACE.md](docs/INTERFACE.md): UI screen map
+- [docs/MEDIA_INFRASTRUCTURE_SPEC.md](docs/MEDIA_INFRASTRUCTURE_SPEC.md): shared media library architecture
+- [docs/COMPATIBILITY_GUIDE.md](docs/COMPATIBILITY_GUIDE.md), [docs/MEDIA_ENCODER_CAPABILITY_REFERENCE.md](docs/MEDIA_ENCODER_CAPABILITY_REFERENCE.md), [docs/BRIDGE_CAPABILITY_REFERENCE.md](docs/BRIDGE_CAPABILITY_REFERENCE.md), [docs/MEDIACRAFT_CAPABILITY_AUDIT.md](docs/MEDIACRAFT_CAPABILITY_AUDIT.md): capability references
+- [docs/LAB_NOTES.md](docs/LAB_NOTES.md): exploration logs and findings
+- [CHANGELOG.md](CHANGELOG.md)
+
+## License
+
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option, as declared by the workspace `license` field in `Cargo.toml`.
+
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Support: [SUPPORT.md](SUPPORT.md). Security: [SECURITY.md](SECURITY.md).
