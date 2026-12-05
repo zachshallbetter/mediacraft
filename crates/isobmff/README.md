@@ -1,13 +1,13 @@
-# filmcraft-isobmff
+# craft-isobmff
 
 A clean-room ISO Base Media File Format (MP4, ISO/IEC 14496-12/14/15) and QuickTime (MOV) demuxer and muxer,
-written from the public specifications. Layer L0: it depends only on `filmcraft-bitstream` and `thiserror`,
+written from the public specifications. Layer L0: it depends only on `mediacraft-bitstream` and `thiserror`,
 has no `unsafe`, and builds for `wasm32-unknown-unknown`.
 
 ## Demuxing
 
 ```rust
-use filmcraft_isobmff::{open, TrackKind};
+use craft_isobmff::{open, TrackKind};
 
 let file = std::fs::File::open("clip.mov")?;
 let mp4 = open(&file)?;                        // any ByteSource: &[u8], Vec<u8>, Arc<[u8]>, File, ...
@@ -83,7 +83,7 @@ clamped to what fits in the file. `trun` counts are checked, and each track is c
 ## Muxing
 
 ```rust
-use filmcraft_isobmff::*;
+use craft_isobmff::*;
 let mut w = Mp4Writer::new(std::io::Cursor::new(Vec::new()), WriterOptions::new(Brand::Mp4))?;
 let v = w.add_track(TrackConfig::new(SampleEntry::avc(avcc, 1920, 1080), 90_000))?;
 let mut acfg = TrackConfig::new(SampleEntry::aac(asc, 2, 48_000), 48_000);

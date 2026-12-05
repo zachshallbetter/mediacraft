@@ -59,7 +59,7 @@ WPP, weighted prediction, TMVP, SAO, block kinds...).
 
 ### Architecture
 
-Same design as `filmcraft-h264`: the calling thread parses parameter sets and slice headers and does
+Same design as `craft-h264`: the calling thread parses parameter sets and slice headers and does
 POC / RPS / DPB bookkeeping; the CTU layer of each picture runs as a job (rayon pool). A job
 reconstructs into private planes, deblocks CTB row r once row r+1 is decoded, applies SAO to row r
 once row r+1 is deblocked, and publishes final rows (samples + 16x16 compressed motion for TMVP)
@@ -82,7 +82,7 @@ bumping), `cabac`, `slicedec` (CTU syntax + reconstruction), `mvpred` (merge / A
 
 ## Tests
 
-`cargo test -p filmcraft-hevc` (fixtures are generated on first use into `target/fixtures/hevc/`
+`cargo test -p craft-hevc` (fixtures are generated on first use into `target/fixtures/hevc/`
 with ffmpeg; tests print a message and skip when ffmpeg is absent).
 
 - Unit tests: CABAC engine round trip against an encoder model and context initialisation, scan
@@ -135,12 +135,12 @@ libx265 unless noted (x265 enables WPP by default, so most streams carry entry p
 | vt_main / vt_main10 | 640x360 | Apple VideoToolbox (hevc_videotoolbox), macOS only |
 | synthetic (7 streams) | 96x64 | tiles, PCM, slices, dependent segments, LTR, list modification |
 
-`cargo test -p filmcraft-hevc --test conformance coverage_report -- --ignored --nocapture` prints the
+`cargo test -p craft-hevc --test conformance coverage_report -- --ignored --nocapture` prints the
 decoder statistics per fixture.
 
 ## Performance
 
-`cargo test --release -p filmcraft-hevc --test perf -- --ignored --nocapture` (bit-exactness is
+`cargo test --release -p craft-hevc --test perf -- --ignored --nocapture` (bit-exactness is
 verified first). Apple M4 Pro (14 cores), measured while the machine was heavily shared (load
 average 50-100), so these are lower bounds:
 
@@ -158,7 +158,7 @@ against the direct product on random sparse and dense blocks). SAO edge offset h
 loop for samples whose neighbours are inside the CTB. Together: ~60 % less CPU per frame
 (1080p 78 → 33 ms, 2160p 320 → 129 ms of CPU per frame through the media stack, alternating A/B), see
 [docs/performance.md](../../docs/performance.md).
-`cargo run --release -p filmcraft-hevc --example hevcdec -- in.hevc out.yuv` decodes a file
+`cargo run --release -p craft-hevc --example hevcdec -- in.hevc out.yuv` decodes a file
 (`HEVC_THREADS=n`, `HEVC_LOOPS=k`, `HEVC_DRAFT=1`).
 
 M4.10 (2026-10-03), CPU cycles per frame counted by the kernel (`/usr/bin/time -l`, all threads
