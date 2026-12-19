@@ -1,6 +1,8 @@
 # MediaCraft
 
-MediaCraft is a Rust workspace for a desktop media workspace and transcode service: a catalog of media assets on disk, a background transcode queue, a command-line client, and a set of clean-room codec and container crates written from public specifications. It is aimed at people who work with large media libraries and at developers who want pure-Rust, `unsafe`-free media building blocks.
+**Catalog local media and queue background transcodes.** MediaCraft is a Rust workspace with a media catalog, a transcode queue, a CLI, and codec and container crates.
+
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE-MIT)
 
 **Status:** early. Workspace version 0.1.0, no tagged releases, no CI workflow. Treat any capability as implemented or tested only where the source and tests show it (see [Claim integrity](#claim-integrity)).
 
