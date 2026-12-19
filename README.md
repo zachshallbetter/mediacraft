@@ -1,10 +1,18 @@
 # MediaCraft
 
-**Catalog local media and queue background transcodes.** MediaCraft is a Rust workspace with a media catalog, a transcode queue, a CLI, and codec and container crates.
+**Catalog local media and queue background transcodes.** MediaCraft is a Rust workspace with a catalog, a transcode queue, a CLI, and codec and container crates.
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE-MIT)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-007ec6)](#license) [![workspace](https://img.shields.io/badge/workspace-0.1.0-1bb39c)](Cargo.toml) [![status](https://img.shields.io/badge/status-early%20workspace-4da3ff)](#claim-integrity)
 
-**Status:** early. Workspace version 0.1.0, no tagged releases, no CI workflow. Treat any capability as implemented or tested only where the source and tests show it (see [Claim integrity](#claim-integrity)).
+> Early workspace. See [Claim integrity](#claim-integrity) for how implemented and tested capabilities are reported.
+
+## How a transcode gets queued
+
+The client submits a job over a Unix socket. The daemon returns a job ID and exposes queue status.
+
+![How a transcode gets queued. The client submits a job over a Unix socket. The daemon returns a job ID and exposes queue status.](docs/diagrams/job-submission/overview-dark.png)
+
+[Source and refresh command](docs/diagrams/job-submission/README.md) · [GitHub Next Projections](https://github.com/githubnext/projections)
 
 ## What is in the workspace
 

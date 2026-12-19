@@ -1,0 +1,20 @@
+{
+  "id": "job-submission",
+  "title": "How a transcode gets queued",
+  "extractor": {
+    "command": [
+      "python3",
+      ".github/projections/job-submission/extract.py"
+    ],
+    "sources": [
+      "crates/client/src/lib.rs",
+      "crates/daemon/src/ipc.rs"
+    ]
+  },
+  "renderer": "dag",
+  "presentation": {
+    "rendererOptions": {
+      "colorBy": "kind"
+    }
+  }
+}
